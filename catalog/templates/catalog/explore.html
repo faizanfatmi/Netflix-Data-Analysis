@@ -1,0 +1,164 @@
+{% extends "catalog/base.html" %}
+
+{% block title %}Catalog Explorer · Netflix Data Analysis{% endblock %}
+
+{% block content %}
+<section class="hero-panel">
+    <div class="hero-top">
+        <div>
+            <div class="eyebrow">Full Database Explorer · Django ORM</div>
+            <h1 class="hero-title">Browse &amp; Filter Netflix Titles</h1>
+            <p class="hero-subtitle">
+                Search across all 8,807 cleaned Movies and TV Shows by keyword, genre, country, rating, audience tier, or release window.
+            </p>
+        </div>
+        <div class="chip-list">
+            <a href="{% url 'catalog:api_export' %}{% if base_querystring %}?{{ base_querystring }}{% endif %}" class="btn btn-secondary">
+                Export Filtered CSV
+            </a>
+        </div>
+    </div>
+
+    <form method="get" action="{% url 'catalog:explore' %}" class="filter-bar explore-filters">
+        <div class="field field-wide">
+            <label for="id_q">Keyword Search</label>
+            <input type="text" id="id_q" name="q" value="{{ filters.q }}" placeholder="Title, actor, director, synopsis, or show ID (e.g. s341)...">
+        </div>
+
+        <div class="field">
+            <label for="id_type">Format</label>
+            <select id="id_type" name="type">
+                <option value="">All Formats</option>
+                <option value="Movie" {% if filters.type == 'Movie' %}selected{% endif %}>Movie</option>
+                <option value="TV Show" {% if filters.type == 'TV Show' %}selected{% endif %}>TV Show</option>
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="id_genre">Genre</label>
+            <select id="id_genre" name="genre">
+                <option value="">All 42 Genres</option>
+                {% for g in options.genres %}
+                    <option value="{{ g }}" {% if filters.genre == g %}selected{% endif %}>{{ g }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="id_country">Country</label>
+            <select id="id_country" name="country">
+                <option value="">All 122 Countries</option>
+                {% for c in options.countries %}
+                    <option value="{{ c }}" {% if filters.country == c %}selected{% endif %}>{{ c }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="id_rating">Rating</label>
+            <select id="id_rating" name="rating">
+                <option value="">All Ratings</option>
+                {% for r in options.ratings %}
+                    <option value="{{ r }}" {% if filters.rating == r %}selected{% endif %}>{{ r }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="id_tier">Audience Tier</label>
+            <select id="id_tier" name="tier">
+                <option value="">All Tiers</option>
+                {% for t in options.audience_tiers %}
+                    <option value="{{ t }}" {% if filters.tier == t %}selected{% endif %}>{{ t }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="id_year_from">Release From</label>
+            <input type="number" id="id_year_from" name="year_from" min="{{ options.min_year }}" max="{{ options.max_year }}" value="{{ filters.year_from }}" placeholder="{{ options.min_year }}">
+        </div>
+
+        <div class="field">
+            <label for="id_year_to">Release To</label>
+            <input type="number" id="id_year_to" name="year_to" min="{{ options.min_year }}" max="{{ options.max_year }}" value="{{ filters.year_to }}" placeholder="{{ options.max_year }}">
+        </div>
+
+        <div class="field">
+            <label for="id_sort">Sort By</label>
+            <select id="id_sort" name="sort">
+                <option value="newest_added" {% if filters.sort == 'newest_added' %}selected{% endif %}>Newest Added to Netflix</option>
+                <option value="release_desc" {% if filters.sort == 'release_desc' %}selected{% endif %}>Release Year (Newest)</option>
+                <option value="release_asc" {% if filters.sort == 'release_asc' %}selected{% endif %}>Release Year (Oldest)</option>
+                <option value="title_asc" {% if filters.sort == 'title_asc' %}selected{% endif %}>Title (A–Z)</option>
+                <option value="duration_desc" {% if filters.sort == 'duration_desc' %}selected{% endif %}>Longest Runtime / Most Seasons</option>
+            </select>
+        </div>
+
+        <div class="chip-list">
+            <button type="submit" class="btn btn-primary">Apply Filters</button>
+            <a href="{% url 'catalog:explore' %}" class="btn btn-ghost">Reset</a>
+        </div>
+    </form>
+</section>
+
+<div class="card-head" style="margin-bottom: 1rem;">
+    <div>
+        <h2 class="card-title tabular">Showing {{ total_results }} matching title{{ total_results|pluralize }}</h2>
+        <p class="card-sub">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</p>
+    </div>
+</div>
+
+{% if page_obj.object_list %}
+    <section class="titles-grid">
+        {% for item in page_obj %}
+        <article class="title-card">
+            <div>
+                <div class="badges-row">
+                    <span class="badge {% if item.content_type == 'Movie' %}badge-movie{% else %}badge-tv{% endif %}">{{ item.content_type }}</span>
+                    <span class="badge tabular">{{ item.release_year }}</span>
+                    <span class="badge">{{ item.rating }}</span>
+                    <span class="badge">{{ item.duration }}</span>
+                </div>
+                <h3><a href="{% url 'catalog:title_detail' item.show_id %}">{{ item.title }}</a></h3>
+                <div class="title-meta">
+                    {% if item.country != 'Unknown' %}{{ item.country }} · {% endif %}Added {{ item.date_added_display }}
+                </div>
+                <p class="title-desc">{{ item.description }}</p>
+                <div class="chip-list">
+                    {% for genre in item.genre_list|slice:":3" %}
+                        <a href="{% url 'catalog:explore' %}?genre={{ genre|urlencode }}" class="chip">{{ genre }}</a>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="card-actions">
+                <a href="{% url 'catalog:title_detail' item.show_id %}" class="btn btn-secondary btn-sm">Details</a>
+                <a href="{% url 'catalog:recommender' %}?mode=title&show_id={{ item.show_id }}" class="btn btn-primary btn-sm">Similar</a>
+            </div>
+        </article>
+        {% endfor %}
+    </section>
+
+    {% if page_obj.paginator.num_pages > 1 %}
+    <nav class="pagination" aria-label="Catalog pagination">
+        {% if page_obj.has_previous %}
+            <a class="btn btn-secondary btn-sm" href="?{% if base_querystring %}{{ base_querystring }}&{% endif %}page=1">First</a>
+            <a class="btn btn-secondary btn-sm" href="?{% if base_querystring %}{{ base_querystring }}&{% endif %}page={{ page_obj.previous_page_number }}">Previous</a>
+        {% endif %}
+
+        <span class="page-info tabular">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+
+        {% if page_obj.has_next %}
+            <a class="btn btn-secondary btn-sm" href="?{% if base_querystring %}{{ base_querystring }}&{% endif %}page={{ page_obj.next_page_number }}">Next</a>
+            <a class="btn btn-secondary btn-sm" href="?{% if base_querystring %}{{ base_querystring }}&{% endif %}page={{ page_obj.paginator.num_pages }}">Last</a>
+        {% endif %}
+    </nav>
+    {% endif %}
+{% else %}
+    <div class="card empty-state">
+        <h3>No titles matched your filters</h3>
+        <p>Try broadening your keyword or clearing one of the country/genre filters.</p>
+        <a href="{% url 'catalog:explore' %}" class="btn btn-primary">Reset All Filters</a>
+    </div>
+{% endif %}
+{% endblock %}

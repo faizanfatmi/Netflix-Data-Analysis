@@ -1,0 +1,158 @@
+{% extends "catalog/base.html" %}
+{% load static %}
+
+{% block title %}Data Insights &amp; Audit · Netflix Data Analysis{% endblock %}
+
+{% block content %}
+<section class="hero-panel">
+    <div class="hero-top">
+        <div>
+            <div class="eyebrow">Data Engineering &amp; Deep EDA Report</div>
+            <h1 class="hero-title">Data Cleaning Audit &amp; Creator Insights</h1>
+            <p class="hero-subtitle">
+                Transparency into every anomaly fixed in <code>netflix_titles.csv</code> plus deeper patterns across directors, cast, release lag, and synopsis themes.
+            </p>
+        </div>
+        <div class="chip-list">
+            <a href="{% url 'catalog:api_export' %}" class="btn btn-primary">Download Cleaned CSV</a>
+        </div>
+    </div>
+</section>
+
+<section class="kpi-grid">
+    <article class="kpi-card">
+        <div class="kpi-label">Cleaned Catalog Rows</div>
+        <div class="kpi-value tabular">{{ audit.row_count }}</div>
+        <div class="kpi-sub">Across {{ audit.column_count }} raw columns</div>
+    </article>
+    <article class="kpi-card">
+        <div class="kpi-label">Raw Missing Cells Handled</div>
+        <div class="kpi-value tabular">{{ audit.raw_total_missing }}</div>
+        <div class="kpi-sub">Imputed or cleanly flagged</div>
+    </article>
+    <article class="kpi-card">
+        <div class="kpi-label">Rating / Duration Shifts Fixed</div>
+        <div class="kpi-value tabular">{{ audit.shifted_rating_duration_fixed }}</div>
+        <div class="kpi-sub">{{ audit.shifted_show_ids|join:", " }}</div>
+    </article>
+    <article class="kpi-card">
+        <div class="kpi-label">Whitespace / NBSP Normalized</div>
+        <div class="kpi-value tabular">{{ audit.whitespace_trimmed_count }}</div>
+        <div class="kpi-sub">Dates, titles &amp; metadata cleaned</div>
+    </article>
+    <article class="kpi-card">
+        <div class="kpi-label">Near-Duplicate Title Pairs</div>
+        <div class="kpi-value tabular">{{ audit.near_duplicate_groups }}</div>
+        <div class="kpi-sub">{{ audit.near_duplicate_rows }} rows flagged (incl. Consequences)</div>
+    </article>
+    <article class="kpi-card">
+        <div class="kpi-label">Median Release-to-Netflix Lag</div>
+        <div class="kpi-value tabular">{{ eda.release_lag.median_years }} yr</div>
+        <div class="kpi-sub">{{ audit.negative_lag_titles }} pre-release / multi-season edge cases</div>
+    </article>
+</section>
+
+<section class="card" style="margin-bottom: 1.5rem;">
+    <div class="card-head">
+        <div>
+            <h2 class="card-title">Before vs. After Data Cleaning Audit</h2>
+            <p class="card-sub">Every anomaly discovered during exploratory auditing and how our pipeline resolved it</p>
+        </div>
+        {% if db_audit %}
+            <span class="badge">SQLite synced {{ db_audit.loaded_at|date:"Y-m-d H:i" }} UTC</span>
+        {% endif %}
+    </div>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Column</th>
+                    <th>Raw Missing</th>
+                    <th>Remaining Missing</th>
+                    <th>Resolution Applied</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in audit_rows %}
+                <tr>
+                    <td><code>{{ row.column }}</code></td>
+                    <td class="tabular">{{ row.raw_missing }}</td>
+                    <td class="tabular">{{ row.after_cleaning }}</td>
+                    <td>{{ row.resolution }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="charts-grid">
+    <article class="card span-6">
+        <div class="card-head">
+            <div>
+                <h2 class="card-title">Top 12 Prolific Directors</h2>
+                <p class="card-sub">Excluding 'Unknown'; click any director below to view their titles</p>
+            </div>
+        </div>
+        <div class="chart-box tall">
+            <canvas id="directorsChart"></canvas>
+        </div>
+        <div class="chip-list" style="margin-top: 0.9rem;">
+            {% for d in eda.top_directors %}
+                <a href="{% url 'catalog:explore' %}?q={{ d.name|urlencode }}" class="chip">{{ d.name }} ({{ d.count }})</a>
+            {% endfor %}
+        </div>
+    </article>
+
+    <article class="card span-6">
+        <div class="card-head">
+            <div>
+                <h2 class="card-title">Top 12 Featured Actors</h2>
+                <p class="card-sub">Strong representation from Bollywood &amp; Japanese anime voice casts</p>
+            </div>
+        </div>
+        <div class="chart-box tall">
+            <canvas id="actorsChart"></canvas>
+        </div>
+        <div class="chip-list" style="margin-top: 0.9rem;">
+            {% for a in eda.top_actors %}
+                <a href="{% url 'catalog:explore' %}?q={{ a.name|urlencode }}" class="chip">{{ a.name }} ({{ a.count }})</a>
+            {% endfor %}
+        </div>
+    </article>
+
+    <article class="card span-6">
+        <div class="card-head">
+            <div>
+                <h2 class="card-title">Release-to-Netflix Lag Distribution</h2>
+                <p class="card-sub">Years elapsed between original release and Netflix addition</p>
+            </div>
+        </div>
+        <div class="chart-box">
+            <canvas id="lagChart"></canvas>
+        </div>
+    </article>
+
+    <article class="card span-6">
+        <div class="card-head">
+            <div>
+                <h2 class="card-title">Top Synopsis Keywords &amp; Themes</h2>
+                <p class="card-sub">Click any theme chip to discover matching titles in the recommender</p>
+            </div>
+        </div>
+        <div class="chart-box">
+            <canvas id="keywordsChart"></canvas>
+        </div>
+        <div class="chip-list" style="margin-top: 0.9rem;">
+            {% for kw in eda.top_keywords %}
+                <a href="{% url 'catalog:recommender' %}?mode=query&query={{ kw.term|urlencode }}" class="chip">{{ kw.term }} ({{ kw.count }})</a>
+            {% endfor %}
+        </div>
+    </article>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script id="insights-eda-data" type="application/json">{{ eda_json|safe }}</script>
+<script src="{% static 'catalog/js/insights.js' %}"></script>
+{% endblock %}

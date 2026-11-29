@@ -1,0 +1,233 @@
+{% extends "catalog/base.html" %}
+{% load static %}
+
+{% block title %}Overview · Netflix Data Analysis{% endblock %}
+
+{% block content %}
+<section class="hero-panel">
+    <div class="hero-top">
+        <div>
+            <div class="eyebrow">Exploratory Data Analysis · Interactive Dashboard</div>
+            <h1 class="hero-title">Netflix Global Catalog Intelligence</h1>
+            <p class="hero-subtitle">
+                Slice 8,807 cleaned Movies &amp; TV Shows across 122 countries and 42 genres (1925–2021).
+                Filter by format or release window to update every visualization live.
+            </p>
+        </div>
+        <div class="chip-list">
+            <a href="{% url 'catalog:recommender' %}" class="btn btn-primary">Try AI Recommender</a>
+            <a href="{% url 'catalog:explore' %}" class="btn btn-secondary">Browse All Titles</a>
+        </div>
+    </div>
+
+    <div class="filter-bar" id="dashboard-filters">
+        <div class="field">
+            <label>Format</label>
+            <div class="segmented" role="group" aria-label="Content format filter">
+                <button type="button" class="segmented-btn {% if selected_type == 'All' %}active{% endif %}" data-type="">All</button>
+                <button type="button" class="segmented-btn {% if selected_type == 'Movie' %}active{% endif %}" data-type="Movie">Movies</button>
+                <button type="button" class="segmented-btn {% if selected_type == 'TV Show' %}active{% endif %}" data-type="TV Show">TV Shows</button>
+            </div>
+        </div>
+
+        <div class="field">
+            <label for="filter-year-from">Release From</label>
+            <input type="number" id="filter-year-from" min="{{ options.min_year }}" max="{{ options.max_year }}" value="{{ year_from }}">
+        </div>
+
+        <div class="field">
+            <label for="filter-year-to">Release To</label>
+            <input type="number" id="filter-year-to" min="{{ options.min_year }}" max="{{ options.max_year }}" value="{{ year_to }}">
+        </div>
+
+        <button type="button" id="apply-filters-btn" class="btn btn-primary">Apply Slice</button>
+        <button type="button" id="reset-filters-btn" class="btn btn-ghost">Reset</button>
+        <span id="filter-status" class="card-sub" style="margin-left:auto;"></span>
+    </div>
+</section>
+
+<section class="kpi-grid" id="kpi-grid">
+    <article class="kpi-card">
+        <div class="kpi-label">Filtered Titles</div>
+        <div class="kpi-value tabular" id="kpi-total">{{ eda.kpis.total_titles }}</div>
+        <div class="kpi-sub" id="kpi-years">{{ eda.kpis.min_release_year }}–{{ eda.kpis.max_release_year }} span</div>
+    </article>
+    <article class="kpi-card">
+        <div class="kpi-label">Movies vs TV Shows</div>
+        <div class="kpi-value tabular" id="kpi-mix">{{ eda.kpis.movies_pct }}% / {{ eda.kpis.tv_shows_pct }}%</div>
+        <div class="kpi-sub tabular" id="kpi-mix-counts">{{ eda.kpis.movies_count }} Movies · {{ eda.kpis.tv_shows_count }} TV</div>
+    </article>
+    <article class="kpi-card">
+        <div class="kpi-label">Countries &amp; Genres</div>
+        <div class="kpi-value tabular" id="kpi-geo">{{ eda.kpis.unique_countries }} / {{ eda.kpis.unique_genres }}</div>
+        <div class="kpi-sub">Countries · Individual Genres</div>
+    </article>
+    <article class="kpi-card">
+        <div class="kpi-label">Peak Addition Year</div>
+        <div class="kpi-value tabular" id="kpi-peak-added">{{ eda.kpis.peak_added_year|default:"—" }}</div>
+        <div class="kpi-sub tabular" id="kpi-peak-added-count">{{ eda.kpis.peak_added_count }} titles added</div>
+    </article>
+    <article class="kpi-card">
+        <div class="kpi-label">Median Movie Runtime</div>
+        <div class="kpi-value tabular" id="kpi-runtime">{{ eda.kpis.median_movie_minutes }} min</div>
+        <div class="kpi-sub tabular">Same-year additions: {{ eda.kpis.same_year_pct }}%</div>
+    </article>
+    <article class="kpi-card">
+        <div class="kpi-label">1-Season TV Shows</div>
+        <div class="kpi-value tabular" id="kpi-single-season">{{ eda.kpis.single_season_tv_pct }}%</div>
+        <div class="kpi-sub">Of TV series in slice</div>
+    </article>
+</section>
+
+<section class="charts-grid">
+    <article class="card span-8">
+        <div class="card-head">
+            <div>
+                <h2 class="card-title">Catalog Growth Timeline</h2>
+                <p class="card-sub">Switch between when titles were added to Netflix vs. original release year</p>
+            </div>
+            <div class="segmented" role="group" aria-label="Timeline mode">
+                <button type="button" class="segmented-btn active" data-timeline="added">Added to Netflix</button>
+                <button type="button" class="segmented-btn" data-timeline="release">Original Release Year</button>
+            </div>
+        </div>
+        <div class="chart-box tall">
+            <canvas id="timelineChart"></canvas>
+        </div>
+    </article>
+
+    <article class="card span-4">
+        <div class="card-head">
+            <div>
+                <h2 class="card-title">Catalog Composition</h2>
+                <p class="card-sub">Format share vs. audience maturity tier</p>
+            </div>
+            <div class="segmented" role="group" aria-label="Composition mode">
+                <button type="button" class="segmented-btn active" data-mix="format">Format</button>
+                <button type="button" class="segmented-btn" data-mix="tier">Audience</button>
+            </div>
+        </div>
+        <div class="chart-box tall">
+            <canvas id="mixChart"></canvas>
+        </div>
+    </article>
+
+    <article class="card span-6">
+        <div class="card-head">
+            <div>
+                <h2 class="card-title">Top 12 Individual Genres</h2>
+                <p class="card-sub">Properly split from multi-genre tags (Movies vs. TV Shows)</p>
+            </div>
+        </div>
+        <div class="chart-box tall">
+            <canvas id="genresChart"></canvas>
+        </div>
+    </article>
+
+    <article class="card span-6">
+        <div class="card-head">
+            <div>
+                <h2 class="card-title">Top 12 Producing Countries</h2>
+                <p class="card-sub">Exploded co-productions excluding missing country entries</p>
+            </div>
+        </div>
+        <div class="chart-box tall">
+            <canvas id="countriesChart"></canvas>
+        </div>
+    </article>
+
+    <article class="card span-6">
+        <div class="card-head">
+            <div>
+                <h2 class="card-title">Ratings by Maturity Level</h2>
+                <p class="card-sub">Cleaned ratings (shifted duration entries fixed)</p>
+            </div>
+        </div>
+        <div class="chart-box">
+            <canvas id="ratingsChart"></canvas>
+        </div>
+    </article>
+
+    <article class="card span-6">
+        <div class="card-head">
+            <div>
+                <h2 class="card-title">Duration &amp; Longevity</h2>
+                <p class="card-sub">Movie length distribution (min) vs. TV seasons</p>
+            </div>
+            <div class="segmented" role="group" aria-label="Duration mode">
+                <button type="button" class="segmented-btn active" data-duration="movies">Movies</button>
+                <button type="button" class="segmented-btn" data-duration="tv">TV Seasons</button>
+            </div>
+        </div>
+        <div class="chart-box">
+            <canvas id="durationChart"></canvas>
+        </div>
+    </article>
+
+    <article class="card span-12">
+        <div class="card-head">
+            <div>
+                <h2 class="card-title">Monthly Release Seasonality on Netflix</h2>
+                <p class="card-sub">Volume of catalog additions by calendar month</p>
+            </div>
+        </div>
+        <div class="chart-box">
+            <canvas id="monthlyChart"></canvas>
+        </div>
+    </article>
+</section>
+
+<section class="card" style="margin-bottom: 1.5rem;">
+    <div class="card-head">
+        <div>
+            <h2 class="card-title">Auto-Computed Key Insights</h2>
+            <p class="card-sub">Updated dynamically for your selected filter slice</p>
+        </div>
+        <a href="{% url 'catalog:insights' %}" class="btn btn-secondary btn-sm">Full Data Quality Report</a>
+    </div>
+    <div class="insights-grid" id="insights-list">
+        {% for line in eda.insights %}
+            <div class="insight-item">{{ line }}</div>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="card">
+    <div class="card-head">
+        <div>
+            <h2 class="card-title">Quick Recommendation Jump-Off</h2>
+            <p class="card-sub">Pick a popular title to explore its metadata and TF-IDF similar matches</p>
+        </div>
+    </div>
+    <div class="titles-grid">
+        {% for item in featured_titles %}
+        <article class="title-card">
+            <div>
+                <div class="badges-row">
+                    <span class="badge {% if item.content_type == 'Movie' %}badge-movie{% else %}badge-tv{% endif %}">{{ item.content_type }}</span>
+                    <span class="badge">{{ item.release_year }}</span>
+                    <span class="badge">{{ item.rating }}</span>
+                </div>
+                <h3><a href="{% url 'catalog:title_detail' item.show_id %}">{{ item.title }}</a></h3>
+                <div class="title-meta">{{ item.duration }} · {{ item.listed_in }}</div>
+                <p class="title-desc">{{ item.description }}</p>
+            </div>
+            <div class="card-actions">
+                <a href="{% url 'catalog:title_detail' item.show_id %}" class="btn btn-secondary btn-sm">View Details</a>
+                <a href="{% url 'catalog:recommender' %}?mode=title&show_id={{ item.show_id }}" class="btn btn-primary btn-sm">Similar Titles</a>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script id="initial-eda-data" type="application/json">{{ eda_json|safe }}</script>
+<script>
+    window.NETFLIX_ANALYTICS_API = "{% url 'catalog:api_analytics' %}";
+    window.NETFLIX_MIN_YEAR = {{ options.min_year }};
+    window.NETFLIX_MAX_YEAR = {{ options.max_year }};
+</script>
+<script src="{% static 'catalog/js/dashboard.js' %}"></script>
+{% endblock %}

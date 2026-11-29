@@ -1,0 +1,50 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Netflix Data Analysis{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'catalog/css/styles.css' %}">
+    <script src="{% static 'catalog/vendor/chart.umd.min.js' %}"></script>
+</head>
+<body>
+    <header class="site-header">
+        <div class="container nav-inner">
+            <a href="{% url 'catalog:dashboard' %}" class="brand">
+                <span class="brand-mark">N</span>
+                <span>Netflix <span class="brand-sub">Analytics</span></span>
+            </a>
+
+            <nav class="nav-links" aria-label="Primary navigation">
+                <a href="{% url 'catalog:dashboard' %}" class="nav-link {% if nav_active == 'dashboard' %}active{% endif %}">Overview</a>
+                <a href="{% url 'catalog:explore' %}" class="nav-link {% if nav_active == 'explore' %}active{% endif %}">Catalog Explorer</a>
+                <a href="{% url 'catalog:recommender' %}" class="nav-link {% if nav_active == 'recommender' %}active{% endif %}">Recommender</a>
+                <a href="{% url 'catalog:insights' %}" class="nav-link {% if nav_active == 'insights' %}active{% endif %}">Data Insights</a>
+            </nav>
+
+            <form class="nav-search" action="{% url 'catalog:explore' %}" method="get" role="search">
+                <input type="search" name="q" placeholder="Search titles, cast, genres..." aria-label="Search catalog" value="{{ filters.q|default:'' }}">
+                <button type="submit" class="btn btn-primary btn-sm">Search</button>
+            </form>
+        </div>
+    </header>
+
+    <main class="container page-main">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">
+        <div class="container footer-inner">
+            <span>Netflix Catalog Analysis · 8,807 Cleaned Titles · Django + scikit-learn + Chart.js</span>
+            <div class="chip-list">
+                <a href="{% url 'catalog:api_analytics' %}" class="chip">Analytics JSON API</a>
+                <a href="{% url 'catalog:api_export' %}" class="chip">Export Clean CSV</a>
+                <a href="/admin/" class="chip">Django Admin</a>
+            </div>
+        </div>
+    </footer>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

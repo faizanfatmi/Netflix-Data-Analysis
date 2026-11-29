@@ -1,0 +1,180 @@
+{% extends "catalog/base.html" %}
+{% load static %}
+
+{% block title %}Recommender Studio · Netflix Data Analysis{% endblock %}
+
+{% block content %}
+<section class="hero-panel">
+    <div class="hero-top">
+        <div>
+            <div class="eyebrow">Content-Based ML Engine · TF-IDF + Cosine Similarity</div>
+            <h1 class="hero-title">Netflix Recommendation Studio</h1>
+            <p class="hero-subtitle">
+                Discover similar Movies &amp; TV Shows from any seed title, or describe a mood, theme, or plot in plain English.
+            </p>
+        </div>
+        <div class="segmented" role="tablist" aria-label="Recommendation mode">
+            <button type="button" class="segmented-btn {% if mode == 'title' %}active{% endif %}" data-rec-mode="title">By Seed Title</button>
+            <button type="button" class="segmented-btn {% if mode == 'query' %}active{% endif %}" data-rec-mode="query">By Mood / Prompt</button>
+        </div>
+    </div>
+
+    <form id="mode-title-form" method="get" action="{% url 'catalog:recommender' %}" class="filter-bar" {% if mode != 'title' %}style="display:none;"{% endif %}>
+        <input type="hidden" name="mode" value="title">
+        <input type="hidden" name="show_id" id="seed-show-id" value="{{ show_id }}">
+
+        <div class="field autocomplete-wrap" style="flex: 2 1 280px;">
+            <label for="seed-title-input">Search Seed Title</label>
+            <input type="text" id="seed-title-input" name="seed_q" autocomplete="off"
+                   value="{% if source_title %}{{ source_title.title }} ({{ source_title.release_year }}){% endif %}"
+                   placeholder="Type a Netflix title (e.g. Stranger Things, Inception)...">
+            <div class="autocomplete-list" id="seed-autocomplete"></div>
+        </div>
+
+        <div class="field">
+            <label for="title-type-filter">Format Filter</label>
+            <select id="title-type-filter" name="type">
+                <option value="">Any Format</option>
+                <option value="Movie" {% if selected_type == 'Movie' %}selected{% endif %}>Movies Only</option>
+                <option value="TV Show" {% if selected_type == 'TV Show' %}selected{% endif %}>TV Shows Only</option>
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="title-limit">Matches</label>
+            <select id="title-limit" name="limit">
+                <option value="6" {% if limit == 6 %}selected{% endif %}>Top 6</option>
+                <option value="9" {% if limit == 9 %}selected{% endif %}>Top 9</option>
+                <option value="12" {% if limit == 12 %}selected{% endif %}>Top 12</option>
+            </select>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Find Similar</button>
+
+        <div style="width: 100%; margin-top: 0.4rem;">
+            <span class="card-sub" style="margin-right: 0.5rem;">Quick seeds:</span>
+            <span class="chip-list" style="display:inline-flex;">
+                {% for preset in preset_titles %}
+                    <a href="{% url 'catalog:recommender' %}?mode=title&show_id={{ preset.show_id }}" class="chip">{{ preset.title }}</a>
+                {% endfor %}
+            </span>
+        </div>
+    </form>
+
+    <form id="mode-query-form" method="get" action="{% url 'catalog:recommender' %}" class="filter-bar" {% if mode != 'query' %}style="display:none;"{% endif %}>
+        <input type="hidden" name="mode" value="query">
+
+        <div class="field" style="flex: 2 1 320px;">
+            <label for="prompt-query-input">Describe What You Want to Watch</label>
+            <input type="text" id="prompt-query-input" name="query" value="{{ query_text }}"
+                   placeholder="e.g. time travel mystery sci-fi, or heartwarming sports documentary...">
+        </div>
+
+        <div class="field">
+            <label for="query-type-filter">Format</label>
+            <select id="query-type-filter" name="type">
+                <option value="">Any Format</option>
+                <option value="Movie" {% if selected_type == 'Movie' %}selected{% endif %}>Movies Only</option>
+                <option value="TV Show" {% if selected_type == 'TV Show' %}selected{% endif %}>TV Shows Only</option>
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="query-tier-filter">Audience Tier</label>
+            <select id="query-tier-filter" name="tier">
+                <option value="All">All Tiers</option>
+                {% for t in options.audience_tiers %}
+                    <option value="{{ t }}" {% if selected_tier == t %}selected{% endif %}>{{ t }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="query-limit">Matches</label>
+            <select id="query-limit" name="limit">
+                <option value="6" {% if limit == 6 %}selected{% endif %}>Top 6</option>
+                <option value="9" {% if limit == 9 %}selected{% endif %}>Top 9</option>
+                <option value="12" {% if limit == 12 %}selected{% endif %}>Top 12</option>
+            </select>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Match Prompt</button>
+
+        <div style="width: 100%; margin-top: 0.4rem;">
+            <span class="card-sub" style="margin-right: 0.5rem;">Try a prompt:</span>
+            <span class="chip-list" style="display:inline-flex;">
+                {% for prompt in prompt_presets %}
+                    <a href="{% url 'catalog:recommender' %}?mode=query&query={{ prompt|urlencode }}" class="chip">{{ prompt }}</a>
+                {% endfor %}
+            </span>
+        </div>
+    </form>
+</section>
+
+{% if mode == 'title' and source_title %}
+<section class="card" style="margin-bottom: 1.4rem; border-left: 4px solid var(--accent-red);">
+    <div class="card-head">
+        <div>
+            <div class="eyebrow">Selected Seed Title</div>
+            <h2 class="card-title">
+                <a href="{% url 'catalog:title_detail' source_title.show_id %}">{{ source_title.title }}</a>
+                <span class="badge {% if source_title.content_type == 'Movie' %}badge-movie{% else %}badge-tv{% endif %}" style="margin-left: 0.4rem;">{{ source_title.content_type }}</span>
+                <span class="badge tabular">{{ source_title.release_year }}</span>
+                <span class="badge">{{ source_title.rating }}</span>
+            </h2>
+            <p class="card-sub" style="margin-top: 0.35rem;">{{ source_title.listed_in }} · {{ source_title.duration }}</p>
+        </div>
+        <a href="{% url 'catalog:title_detail' source_title.show_id %}" class="btn btn-secondary btn-sm">Full Details</a>
+    </div>
+    <p style="margin: 0; color: var(--text-secondary); font-size: 0.92rem;">{{ source_title.description }}</p>
+</section>
+{% endif %}
+
+{% if recommendations %}
+    <div class="card-head" style="margin-bottom: 1rem;">
+        <div>
+            <h2 class="card-title">Top {{ recommendations|length }} Recommended Matches</h2>
+            <p class="card-sub">Ranked by TF-IDF cosine similarity over genres, director, cast, country, and synopsis</p>
+        </div>
+    </div>
+    <section class="titles-grid">
+        {% for rec in recommendations %}
+        <article class="title-card">
+            <div>
+                <div class="badges-row">
+                    <span class="badge {% if rec.type == 'Movie' %}badge-movie{% else %}badge-tv{% endif %}">{{ rec.type }}</span>
+                    <span class="badge tabular">{{ rec.release_year }}</span>
+                    <span class="badge">{{ rec.rating }}</span>
+                    <span class="badge badge-score tabular">{{ rec.score }}% match</span>
+                </div>
+                <h3><a href="{% url 'catalog:title_detail' rec.show_id %}">{{ rec.title }}</a></h3>
+                <div class="score-bar"><div class="score-bar-fill" style="width: {{ rec.score }}%;"></div></div>
+                <div class="title-meta">{{ rec.duration }} · {{ rec.listed_in }}</div>
+                <p class="title-desc">{{ rec.description }}</p>
+                <div class="chip-list">
+                    {% for reason in rec.reasons %}
+                        <span class="chip">{{ reason }}</span>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="card-actions">
+                <a href="{% url 'catalog:title_detail' rec.show_id %}" class="btn btn-secondary btn-sm">Details</a>
+                <a href="{% url 'catalog:recommender' %}?mode=title&show_id={{ rec.show_id }}" class="btn btn-ghost btn-sm">Use as Seed</a>
+            </div>
+        </article>
+        {% endfor %}
+    </section>
+{% else %}
+    <div class="card empty-state">
+        <h3>Ready to Recommend</h3>
+        <p>Pick a seed title above or switch to "By Mood / Prompt" and describe what you feel like watching.</p>
+    </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+    window.NETFLIX_SUGGEST_API = "{% url 'catalog:api_title_suggest' %}";
+</script>
+<script src="{% static 'catalog/js/recommender.js' %}"></script>
+{% endblock %}

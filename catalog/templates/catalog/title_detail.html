@@ -1,0 +1,145 @@
+{% extends "catalog/base.html" %}
+
+{% block title %}{{ item.title }} · Netflix Data Analysis{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 1rem;">
+    <a href="{% url 'catalog:explore' %}" class="btn btn-ghost btn-sm">&larr; Back to Catalog Explorer</a>
+</div>
+
+<section class="hero-panel">
+    <div class="hero-top">
+        <div>
+            <div class="badges-row">
+                <span class="badge {% if item.content_type == 'Movie' %}badge-movie{% else %}badge-tv{% endif %}">{{ item.content_type }}</span>
+                <span class="badge tabular">{{ item.release_year }}</span>
+                <span class="badge">{{ item.rating }} ({{ item.audience_tier }})</span>
+                <span class="badge">{{ item.duration }}</span>
+                <span class="badge">ID: {{ item.show_id }}</span>
+            </div>
+            <h1 class="hero-title">{{ item.title }}</h1>
+            <p class="hero-subtitle" style="margin-top: 0.65rem;">{{ item.description }}</p>
+        </div>
+        <div class="chip-list">
+            <a href="{% url 'catalog:recommender' %}?mode=title&show_id={{ item.show_id }}" class="btn btn-primary">
+                Open in Recommender Studio
+            </a>
+        </div>
+    </div>
+</section>
+
+<section class="detail-grid">
+    <article class="card">
+        <div class="card-head">
+            <h2 class="card-title">Credits &amp; Metadata</h2>
+        </div>
+        <dl class="meta-dl">
+            <div>
+                <dt>Genres</dt>
+                <dd class="chip-list">
+                    {% for genre in item.genre_list %}
+                        <a href="{% url 'catalog:explore' %}?genre={{ genre|urlencode }}" class="chip">{{ genre }}</a>
+                    {% empty %}
+                        <span>Unknown</span>
+                    {% endfor %}
+                </dd>
+            </div>
+            <div>
+                <dt>Countries</dt>
+                <dd class="chip-list">
+                    {% for country in item.country_list %}
+                        <a href="{% url 'catalog:explore' %}?country={{ country|urlencode }}" class="chip">{{ country }}</a>
+                    {% empty %}
+                        <span>Unknown</span>
+                    {% endfor %}
+                </dd>
+            </div>
+            <div>
+                <dt>Director(s)</dt>
+                <dd class="chip-list">
+                    {% for d in item.director_list %}
+                        <a href="{% url 'catalog:explore' %}?q={{ d|urlencode }}" class="chip">{{ d }}</a>
+                    {% empty %}
+                        <span>Unknown</span>
+                    {% endfor %}
+                </dd>
+            </div>
+            <div>
+                <dt>Cast</dt>
+                <dd class="chip-list">
+                    {% for actor in item.cast_list %}
+                        <a href="{% url 'catalog:explore' %}?q={{ actor|urlencode }}" class="chip">{{ actor }}</a>
+                    {% empty %}
+                        <span>Unknown</span>
+                    {% endfor %}
+                </dd>
+            </div>
+        </dl>
+    </article>
+
+    <article class="card">
+        <div class="card-head">
+            <h2 class="card-title">Release &amp; Platform Timeline</h2>
+        </div>
+        <dl class="meta-dl">
+            <div>
+                <dt>Original Release Year</dt>
+                <dd class="tabular">{{ item.release_year }}</dd>
+            </div>
+            <div>
+                <dt>Added to Netflix</dt>
+                <dd>{{ item.date_added_display }}</dd>
+            </div>
+            <div>
+                <dt>Release-to-Netflix Lag</dt>
+                <dd class="tabular">
+                    {% if item.release_lag_years is not None %}
+                        {{ item.release_lag_years }} year{{ item.release_lag_years|pluralize }}
+                    {% else %}
+                        Unavailable
+                    {% endif %}
+                </dd>
+            </div>
+            <div>
+                <dt>Audience Classification</dt>
+                <dd>{{ item.audience_tier }} ({{ item.rating }})</dd>
+            </div>
+        </dl>
+    </article>
+</section>
+
+<section class="card">
+    <div class="card-head">
+        <div>
+            <h2 class="card-title">More Like "{{ item.title }}"</h2>
+            <p class="card-sub">Live TF-IDF cosine-similarity matches weighted by genre, director, cast, and synopsis</p>
+        </div>
+    </div>
+    <div class="titles-grid">
+        {% for rec in similar_titles %}
+        <article class="title-card">
+            <div>
+                <div class="badges-row">
+                    <span class="badge {% if rec.type == 'Movie' %}badge-movie{% else %}badge-tv{% endif %}">{{ rec.type }}</span>
+                    <span class="badge tabular">{{ rec.release_year }}</span>
+                    <span class="badge badge-score tabular">{{ rec.score }}% match</span>
+                </div>
+                <h3><a href="{% url 'catalog:title_detail' rec.show_id %}">{{ rec.title }}</a></h3>
+                <div class="score-bar"><div class="score-bar-fill" style="width: {{ rec.score }}%;"></div></div>
+                <div class="title-meta">{{ rec.duration }} · {{ rec.rating }}</div>
+                <p class="title-desc">{{ rec.description }}</p>
+                <div class="chip-list">
+                    {% for reason in rec.reasons %}
+                        <span class="chip">{{ reason }}</span>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="card-actions">
+                <a href="{% url 'catalog:title_detail' rec.show_id %}" class="btn btn-secondary btn-sm">View Details</a>
+                <a href="{% url 'catalog:recommender' %}?mode=title&show_id={{ rec.show_id }}" class="btn btn-ghost btn-sm">Pivot Here</a>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}
